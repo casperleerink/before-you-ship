@@ -386,6 +386,7 @@ function ProjectsTab({
 	orgSlug: string;
 	projects: Array<{
 		_id: Id<"projects">;
+		color?: string;
 		name: string;
 		repoUrl?: string;
 	}>;
@@ -424,7 +425,7 @@ function ProjectsTab({
 							<Card className="cursor-pointer transition-colors hover:bg-muted/50">
 								<CardHeader>
 									<div className="flex items-center gap-2">
-										<ProjectDot name={project.name} />
+										<ProjectDot color={project.color} name={project.name} />
 										<CardTitle>{project.name}</CardTitle>
 									</div>
 									<CardDescription>

@@ -1,3 +1,4 @@
+import { api } from "@project-manager/backend/convex/_generated/api";
 import type { Id } from "@project-manager/backend/convex/_generated/dataModel";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -22,10 +23,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import EmptyState from "@/components/empty-state";
 import Loader from "@/components/loader";
-import { getProjectColor, ProjectDot } from "@/components/project-dot";
+import {
+	getProjectColor,
+	type ProjectColorName,
+	ProjectColorPicker,
+} from "@/components/project-dot";
 import TriageCaptureModal from "@/components/triage-capture-modal";
 import { Button } from "@/components/ui/button";
 import UserMenu from "@/components/user-menu";
+import { useAppMutation } from "@/lib/convex-mutation";
 import { projectByIdQuery } from "@/lib/convex-query-options";
 import { useOrg } from "@/lib/org-context";
 import { cn } from "@/lib/utils";
@@ -83,6 +89,7 @@ function ProjectLayout() {
 	const matchRoute = useMatchRoute();
 	const [triageModalOpen, setTriageModalOpen] = useState(false);
 	const { resolvedTheme } = useTheme();
+	const { mutate: updateProject } = useAppMutation(api.projects.update);
 	const isConversationDetail = !!matchRoute({
 		fuzzy: true,
 		params: { orgSlug, projectId: projectIdParam },
@@ -104,11 +111,23 @@ function ProjectLayout() {
 		return () => document.removeEventListener("keydown", handleKeyDown);
 	}, [handleOpenTriageModal]);
 
+	const handleColorChange = useCallback(
+		(colorName: ProjectColorName) => {
+			if (colorName === project?.color) {
+				return;
+			}
+			updateProject({ projectId, color: colorName });
+		},
+		[projectId, updateProject, project?.color]
+	);
+
+	const projectName = project?.name;
+	const projectColor = project?.color;
 	const projectThemeStyle = useMemo(() => {
-		if (!project) {
+		if (!projectName) {
 			return undefined;
 		}
-		const color = getProjectColor(project.name);
+		const color = getProjectColor(projectName, projectColor);
 		const primary = resolvedTheme === "dark" ? color.dark : color.light;
 		return {
 			"--primary": primary,
@@ -116,7 +135,7 @@ function ProjectLayout() {
 			"--sidebar-primary": primary,
 			"--sidebar-primary-foreground": "oklch(1 0 0)",
 		} as React.CSSProperties;
-	}, [project, resolvedTheme]);
+	}, [projectName, projectColor, resolvedTheme]);
 
 	if (isPending) {
 		return <Loader />;
@@ -147,7 +166,11 @@ function ProjectLayout() {
 						<ArrowLeft className="h-4 w-4" />
 						<span className="sr-only">Back to projects</span>
 					</Link>
-					<ProjectDot name={project.name} />
+					<ProjectColorPicker
+						color={project.color}
+						name={project.name}
+						onColorChange={handleColorChange}
+					/>
 					<h2 className="min-w-0 flex-1 truncate font-semibold text-sm">
 						{project.name}
 					</h2>

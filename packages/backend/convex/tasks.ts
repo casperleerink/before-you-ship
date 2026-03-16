@@ -324,15 +324,21 @@ export const listMyRankedQueue = query({
 		const projects = await Promise.all(
 			projectIds.map((projectId) => ctx.db.get(projectId))
 		);
-		const projectNameMap = new Map<Id<"projects">, string>();
+		const projectInfoMap = new Map<
+			Id<"projects">,
+			{ name: string; color: string | undefined }
+		>();
 		for (const project of projects) {
 			if (project && project.organizationId === args.orgId) {
-				projectNameMap.set(project._id, project.name);
+				projectInfoMap.set(project._id, {
+					name: project.name,
+					color: project.color,
+				});
 			}
 		}
 
 		const openTasks = assignedTasks.filter(
-			(task) => task.status !== "done" && projectNameMap.has(task.projectId)
+			(task) => task.status !== "done" && projectInfoMap.has(task.projectId)
 		);
 
 		const blockersByTask = await resolveTaskDependencies(ctx, openTasks);
@@ -348,7 +354,8 @@ export const listMyRankedQueue = query({
 					blockedBy,
 					blocksMyTasksCount: blocksCount,
 					isBlocked: blockedBy.length > 0,
-					projectName: projectNameMap.get(task.projectId) ?? "Unknown",
+					projectColor: projectInfoMap.get(task.projectId)?.color,
+					projectName: projectInfoMap.get(task.projectId)?.name ?? "Unknown",
 					rankReasons: getQueueReasons({
 						blockedBy,
 						blocksMyTasksCount: blocksCount,

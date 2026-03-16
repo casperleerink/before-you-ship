@@ -19,6 +19,8 @@ import {
 	requireProjectMember,
 } from "./helpers";
 import {
+	PROJECT_COLOR_NAMES,
+	projectColorValidator,
 	projectMemberAssignmentValidator,
 	projectRepoProviderValidator,
 } from "./schema";
@@ -184,15 +186,17 @@ export const getById = query({
 export const update = mutation({
 	args: {
 		projectId: v.id("projects"),
-		name: v.string(),
+		name: v.optional(v.string()),
 		description: v.optional(v.string()),
+		color: v.optional(projectColorValidator),
 	},
 	handler: async (ctx, args) => {
 		await requireProjectMember(ctx, args.projectId);
 
 		await ctx.db.patch(args.projectId, {
-			name: args.name,
-			description: args.description,
+			...(args.name !== undefined && { name: args.name }),
+			...(args.description !== undefined && { description: args.description }),
+			...(args.color !== undefined && { color: args.color }),
 		});
 	},
 });
@@ -384,6 +388,7 @@ export const create = mutation({
 	args: {
 		name: v.string(),
 		description: v.optional(v.string()),
+		color: v.optional(projectColorValidator),
 		repoUrl: v.optional(v.string()),
 		orgId: v.id("organizations"),
 	},
@@ -391,10 +396,16 @@ export const create = mutation({
 		const { appUser } = await requireOrgMember(ctx, args.orgId);
 
 		const repoProvider = detectRepoProviderFromUrl(args.repoUrl);
+		const color =
+			args.color ??
+			PROJECT_COLOR_NAMES[
+				Math.floor(Math.random() * PROJECT_COLOR_NAMES.length)
+			];
 
 		const projectId = await ctx.db.insert("projects", {
 			name: args.name,
 			description: args.description,
+			color,
 			repoUrl: args.repoUrl,
 			repoProvider,
 			organizationId: args.orgId,

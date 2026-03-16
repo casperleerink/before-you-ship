@@ -68,6 +68,30 @@ export const inviteStatusValidator = v.union(
 	v.literal("cancelled")
 );
 
+export const PROJECT_COLOR_NAMES = [
+	"blue",
+	"violet",
+	"emerald",
+	"amber",
+	"rose",
+	"cyan",
+	"pink",
+	"teal",
+] as const;
+
+export type ProjectColorName = (typeof PROJECT_COLOR_NAMES)[number];
+
+export const projectColorValidator = v.union(
+	v.literal("blue"),
+	v.literal("violet"),
+	v.literal("emerald"),
+	v.literal("amber"),
+	v.literal("rose"),
+	v.literal("cyan"),
+	v.literal("pink"),
+	v.literal("teal")
+);
+
 export const projectRepoProviderValidator = v.union(
 	v.literal("github"),
 	v.literal("gitlab"),
@@ -165,6 +189,7 @@ export default defineSchema({
 	projects: defineTable({
 		name: v.string(),
 		description: v.optional(v.string()),
+		color: v.optional(projectColorValidator),
 		organizationId: v.id("organizations"),
 		repoUrl: v.optional(v.string()),
 		repoProvider: v.optional(projectRepoProviderValidator),

@@ -46,6 +46,7 @@ type RankedTask = Doc<"tasks"> & {
 	}>;
 	blocksMyTasksCount: number;
 	isBlocked: boolean;
+	projectColor?: string;
 	projectName: string;
 	rank: number;
 	rankReasons: string[];
@@ -143,7 +144,7 @@ function TaskCard({
 			<StatusAccent task={task} />
 
 			<div className="flex items-center gap-2">
-				<ProjectDot name={task.projectName} />
+				<ProjectDot color={task.projectColor} name={task.projectName} />
 				<span
 					className={cn(
 						"min-w-0 shrink truncate font-medium",
@@ -193,7 +194,7 @@ function TaskDetailSheet({
 					<div className="flex flex-col gap-1">
 						<FieldLabel>Project</FieldLabel>
 						<div className="flex items-center gap-2">
-							<ProjectDot name={task.projectName} />
+							<ProjectDot color={task.projectColor} name={task.projectName} />
 							<span className="text-sm">{task.projectName}</span>
 						</div>
 					</div>

@@ -10,6 +10,10 @@ import { z } from "zod";
 
 import Loader from "@/components/loader";
 import { ProjectAssignmentTeamSection } from "@/components/project-assignment-team-section";
+import {
+	type ProjectColorName,
+	ProjectColorPicker,
+} from "@/components/project-dot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,40 +53,6 @@ export const Route = createFileRoute(
 )({
 	component: SettingsPage,
 	validateSearch: searchSchema,
-});
-
-const ProjectSettingsFields = withForm({
-	defaultValues: getProjectSettingsDefaults(),
-	validators: {
-		onChange: projectSettingsSchema,
-		onSubmit: projectSettingsSchema,
-	},
-	render({ form }) {
-		return (
-			<>
-				<div>
-					<Label className="text-base">Project Details</Label>
-					<p className="mt-1 text-muted-foreground text-sm">
-						Update the project name and description used throughout the app.
-					</p>
-				</div>
-
-				<form.AppField name="name">
-					{(field) => <field.TextField label="Project name" />}
-				</form.AppField>
-
-				<form.AppField name="description">
-					{(field) => (
-						<field.TextField label="Description" placeholder="Optional" />
-					)}
-				</form.AppField>
-
-				<form.SubmitButton submittingText="Saving..." type="submit">
-					Save changes
-				</form.SubmitButton>
-			</>
-		);
-	},
 });
 
 const SelfHostedRepoFields = withForm({
@@ -174,8 +144,12 @@ function SettingsPage() {
 			<h1 className="mb-6 font-bold text-2xl">Settings</h1>
 			<div className="max-w-lg space-y-8">
 				<ProjectSettingsForm
+					color={project.color}
 					description={project.description ?? ""}
 					name={project.name}
+					onColorChange={(colorName) => {
+						updateProject({ projectId, color: colorName });
+					}}
 					onSubmit={async (values) => {
 						const trimmedValues = toProjectSettingsInput(values);
 						await updateProject({
@@ -674,10 +648,14 @@ function GitIcon({ className = "size-5" }: { className?: string }) {
 function ProjectSettingsForm({
 	name,
 	description,
+	color,
+	onColorChange,
 	onSubmit,
 }: {
 	name: string;
 	description: string;
+	color?: string;
+	onColorChange: (colorName: ProjectColorName) => void;
 	onSubmit: (values: { description: string; name: string }) => Promise<void>;
 }) {
 	const form = useAppForm({
@@ -701,7 +679,33 @@ function ProjectSettingsForm({
 				className="space-y-4 rounded-lg border p-6"
 				onSubmit={getAppFormOnSubmit(form)}
 			>
-				<ProjectSettingsFields form={form} />
+				<div className="flex items-center gap-3">
+					<ProjectColorPicker
+						color={color}
+						name={name}
+						onColorChange={onColorChange}
+					/>
+					<div>
+						<Label className="text-base">Project Details</Label>
+						<p className="mt-1 text-muted-foreground text-sm">
+							Update the project color, name, and description.
+						</p>
+					</div>
+				</div>
+
+				<form.AppField name="name">
+					{(field) => <field.TextField label="Project name" />}
+				</form.AppField>
+
+				<form.AppField name="description">
+					{(field) => (
+						<field.TextField label="Description" placeholder="Optional" />
+					)}
+				</form.AppField>
+
+				<form.SubmitButton submittingText="Saving..." type="submit">
+					Save changes
+				</form.SubmitButton>
 			</form>
 		</form.AppForm>
 	);
