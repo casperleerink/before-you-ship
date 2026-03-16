@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Mail } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import Loader from "@/components/loader";
+import OrgHomeSkeleton from "@/components/org-home-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +34,7 @@ export default function OrgHome({ onOpenOrg }: OrgHomeProps) {
 	);
 
 	if (orgs === undefined || pendingInvites === undefined) {
-		return <Loader />;
+		return <OrgHomeSkeleton />;
 	}
 
 	return (

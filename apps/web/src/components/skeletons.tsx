@@ -9,6 +9,20 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 
+/** Org dashboard – full page (header + tabs + project cards) */
+export function OrgDashboardSkeleton() {
+	return (
+		<div className="container mx-auto max-w-4xl px-4 py-8">
+			<div className="mb-6">
+				<Skeleton className="mb-1 h-4 w-24" />
+				<Skeleton className="h-8 w-48" />
+			</div>
+			<Skeleton className="mb-6 h-10 w-80" />
+			<ProjectCardsSkeleton />
+		</div>
+	);
+}
+
 /** Org dashboard – Projects tab */
 export function ProjectCardsSkeleton({ count = 3 }: { count?: number }) {
 	return (

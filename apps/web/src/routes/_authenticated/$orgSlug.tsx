@@ -3,7 +3,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 
 import EmptyState from "@/components/empty-state";
-import Loader from "@/components/loader";
+import { OrgDashboardSkeleton } from "@/components/skeletons";
 import { organizationBySlugQuery } from "@/lib/convex-query-options";
 import { OrgProvider } from "@/lib/org-context";
 
@@ -21,7 +21,7 @@ function OrgLayout() {
 	const { data: org, isPending } = useQuery(organizationBySlugQuery(orgSlug));
 
 	if (isPending) {
-		return <Loader />;
+		return <OrgDashboardSkeleton />;
 	}
 
 	if (!org) {

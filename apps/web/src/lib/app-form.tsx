@@ -93,7 +93,7 @@ function TextField({
 	const showErrors = !hideErrorsUntilTouched || isTouched || isBlurred;
 
 	return (
-		<div className="space-y-2">
+		<div className="space-y-1.5">
 			<Label htmlFor={field.name}>{label}</Label>
 			<Input
 				{...inputProps}
@@ -138,7 +138,7 @@ function TextareaField({
 	const showErrors = !hideErrorsUntilTouched || isTouched || isBlurred;
 
 	return (
-		<div className="space-y-2">
+		<div className="space-y-1.5">
 			<Label htmlFor={field.name}>{label}</Label>
 			<textarea
 				{...textareaProps}
@@ -189,7 +189,7 @@ function SelectField({
 	const showErrors = !hideErrorsUntilTouched || isTouched || isBlurred;
 
 	return (
-		<div className={cn("space-y-2", className)}>
+		<div className={cn("space-y-1.5", className)}>
 			<Label>{label}</Label>
 			<Select
 				onValueChange={(newValue) => {

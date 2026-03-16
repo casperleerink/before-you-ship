@@ -1,7 +1,6 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-
-import Loader from "@/components/loader";
+import { OrgDashboardSkeleton } from "@/components/skeletons";
 import { useAuthState } from "@/lib/auth";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -19,7 +18,7 @@ function AuthenticatedLayout() {
 	}, [isAuthenticated, isPending, navigate]);
 
 	if (isPending) {
-		return <Loader />;
+		return <OrgDashboardSkeleton />;
 	}
 
 	if (!isAuthenticated) {

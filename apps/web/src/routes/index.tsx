@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import Loader from "@/components/loader";
 import OrgHome from "@/components/org-home";
+import OrgHomeSkeleton from "@/components/org-home-skeleton";
 import { useAuthState } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
@@ -19,7 +19,7 @@ function HomeComponent() {
 	}, [isAuthenticated, isPending, navigate]);
 
 	if (isPending) {
-		return <Loader />;
+		return <OrgHomeSkeleton />;
 	}
 
 	if (!isAuthenticated) {

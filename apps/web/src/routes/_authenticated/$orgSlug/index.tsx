@@ -24,7 +24,7 @@ import { MyTasksTab } from "@/components/my-tasks-tab";
 import { ProjectDot } from "@/components/project-dot";
 import {
 	MembersTableSkeleton,
-	ProjectCardsSkeleton,
+	OrgDashboardSkeleton,
 } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
 	TableBody,
@@ -104,16 +103,7 @@ function OrgDashboardPage() {
 	const activeTab = getOrgDashboardActiveTab(search.tab, org.role);
 
 	if (projects === undefined) {
-		return (
-			<div className="container mx-auto max-w-4xl px-4 py-8">
-				<div className="mb-6">
-					<Skeleton className="mb-1 h-4 w-24" />
-					<Skeleton className="h-8 w-48" />
-				</div>
-				<Skeleton className="mb-6 h-10 w-80" />
-				<ProjectCardsSkeleton />
-			</div>
-		);
+		return <OrgDashboardSkeleton />;
 	}
 
 	let tabContent: React.ReactNode;

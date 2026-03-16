@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import Loader from "@/components/loader";
+import OrgHomeSkeleton from "@/components/org-home-skeleton";
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 import { useAuthState } from "@/lib/auth";
@@ -21,7 +21,7 @@ function SignInPage() {
 	}, [isAuthenticated, isPending, navigate]);
 
 	if (isPending) {
-		return <Loader />;
+		return <OrgHomeSkeleton />;
 	}
 
 	if (isAuthenticated) {
