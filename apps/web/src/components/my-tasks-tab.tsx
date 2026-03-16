@@ -54,7 +54,7 @@ type RankedTask = Doc<"tasks"> & {
 function StatusAccent({ task }: { task: RankedTask }) {
 	if (task.isBlocked) {
 		return (
-			<span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-red-500" />
+			<span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-orange-500" />
 		);
 	}
 	if (task.status === "in_progress") {
@@ -70,7 +70,9 @@ function StatusAccent({ task }: { task: RankedTask }) {
 function TaskCardStatusLabel({ task }: { task: RankedTask }) {
 	if (task.isBlocked) {
 		return (
-			<span className="shrink-0 font-medium text-red-500 text-xs">Blocked</span>
+			<span className="shrink-0 font-medium text-orange-500 text-xs">
+				Blocked
+			</span>
 		);
 	}
 	if (task.status === "done") {

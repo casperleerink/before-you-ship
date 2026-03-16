@@ -94,15 +94,15 @@ export function TaskQueueSkeleton({ count = 4 }: { count?: number }) {
 		<div className="space-y-2">
 			{Array.from({ length: count }, (_, i) => (
 				<div
-					className="flex w-full flex-col gap-2 rounded-xl border border-l-[3px] border-l-transparent p-4"
+					className="relative flex w-full flex-col gap-2 rounded-xl border p-4 pl-5"
 					key={`skeleton-${i}`}
 				>
+					<span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-border" />
 					<div className="flex items-center gap-2">
 						<Skeleton className="size-2.5 shrink-0 rounded-full" />
-						<Skeleton className="h-5 w-56" />
+						<Skeleton className="h-4 w-48" />
 					</div>
-					<Skeleton className="h-4 w-full max-w-sm" />
-					<Skeleton className="h-3.5 w-40" />
+					<Skeleton className="h-3.5 w-64" />
 				</div>
 			))}
 		</div>
