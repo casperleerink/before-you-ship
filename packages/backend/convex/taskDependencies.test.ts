@@ -94,15 +94,15 @@ test("dismissing a dependency removes the blocked state from task detail and que
 		projectId,
 	});
 
-	const before = await owner.as.query(api.taskDependencies.listForTask, {
+	const before = await owner.as.query(api.tasks.listDependenciesForTask, {
 		taskId: blockedTaskId,
 	});
 	expect(before).toHaveLength(1);
 
-	await owner.as.mutation(api.taskDependencies.dismiss, { dependencyId });
+	await owner.as.mutation(api.tasks.dismissDependency, { dependencyId });
 
 	const [after, queue] = await Promise.all([
-		owner.as.query(api.taskDependencies.listForTask, {
+		owner.as.query(api.tasks.listDependenciesForTask, {
 			taskId: blockedTaskId,
 		}),
 		owner.as.query(api.tasks.listMyRankedQueue, {
@@ -148,7 +148,7 @@ test("completed blockers are excluded from task detail dependencies", async () =
 	});
 
 	const [dependencies, queue] = await Promise.all([
-		owner.as.query(api.taskDependencies.listForTask, {
+		owner.as.query(api.tasks.listDependenciesForTask, {
 			taskId: blockedTaskId,
 		}),
 		owner.as.query(api.tasks.listMyRankedQueue, {

@@ -20,7 +20,7 @@ import {
 	planTaskValidator,
 	taskUrgencyValidator,
 } from "./schema";
-import { insertTask } from "./tasks";
+import { insertDependencies, insertTask } from "./taskLifecycle";
 import { removeTriageForConversation } from "./triageItems";
 
 type PlanTask = Doc<"plans">["tasks"][number];
@@ -390,11 +390,31 @@ export const approve = mutation({
 			});
 		}
 
-		await ctx.runMutation(internal.taskDependencies.createForApprovedPlan, {
-			createdTasks,
-			projectId: plan.projectId,
-			proposedTasks: plan.tasks,
-		});
+		// Resolve plan blocker references to task ID pairs (plan-domain logic stays here)
+		const clientTaskMap = new Map(
+			createdTasks.map((ct) => [ct.clientId, ct.taskId])
+		);
+		const dependencyPairs: Array<{
+			blockedTaskId: Id<"tasks">;
+			blockerTaskId: Id<"tasks">;
+		}> = [];
+		for (const planTask of plan.tasks) {
+			const blockedTaskId = clientTaskMap.get(planTask.clientId);
+			if (!blockedTaskId) {
+				throw new Error("Created task mapping is incomplete");
+			}
+			for (const blockerRef of planTask.blockedBy) {
+				const blockerTaskId =
+					blockerRef.kind === "plan_task"
+						? clientTaskMap.get(blockerRef.clientId)
+						: blockerRef.taskId;
+				if (!blockerTaskId) {
+					throw new Error("Plan blocker mapping is incomplete");
+				}
+				dependencyPairs.push({ blockedTaskId, blockerTaskId });
+			}
+		}
+		await insertDependencies(ctx, plan.projectId, dependencyPairs);
 
 		await ctx.db.patch(args.planId, {
 			status: "approved",
