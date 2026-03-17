@@ -1,8 +1,7 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query } from "./_generated/server";
 import {
 	getAppUser,
@@ -10,138 +9,18 @@ import {
 	getProjectMember,
 	isProjectAssignmentCandidate,
 	requireProjectMember,
-	resolveUserNames,
 } from "./helpers";
 import {
 	taskLevelValidator,
 	taskStatusValidator,
 	taskUrgencyValidator,
 } from "./schema";
-
-type TaskLevel = "low" | "medium" | "high";
-type TaskUrgency = "low" | "medium" | "high";
-
-function levelWeight(level: TaskLevel | TaskUrgency) {
-	switch (level) {
-		case "high":
-			return 3;
-		case "medium":
-			return 2;
-		default:
-			return 1;
-	}
-}
-
-function urgencyReason(urgency: TaskUrgency) {
-	switch (urgency) {
-		case "high":
-			return "High urgency";
-		case "medium":
-			return "Medium urgency";
-		default:
-			return "Low urgency";
-	}
-}
-
-function compareQueueTasks(
-	a: {
-		blocksMyTasksCount: number;
-		createdAt: number;
-		isBlocked: boolean;
-		risk: TaskLevel;
-		status: "ready" | "in_progress" | "done";
-		urgency: TaskUrgency;
-	},
-	b: {
-		blocksMyTasksCount: number;
-		createdAt: number;
-		isBlocked: boolean;
-		risk: TaskLevel;
-		status: "ready" | "in_progress" | "done";
-		urgency: TaskUrgency;
-	}
-) {
-	let blockedComparison = 0;
-	if (a.isBlocked !== b.isBlocked) {
-		blockedComparison = a.isBlocked ? 1 : -1;
-	}
-	const aUnblocks = a.blocksMyTasksCount > 0;
-	const bUnblocks = b.blocksMyTasksCount > 0;
-	let unblockComparison = 0;
-	if (aUnblocks !== bUnblocks) {
-		unblockComparison = aUnblocks ? -1 : 1;
-	}
-	const comparisons = [
-		blockedComparison,
-		unblockComparison,
-		levelWeight(b.urgency) - levelWeight(a.urgency),
-		levelWeight(b.risk) - levelWeight(a.risk),
-		(b.status === "in_progress" ? 1 : 0) - (a.status === "in_progress" ? 1 : 0),
-		b.blocksMyTasksCount - a.blocksMyTasksCount,
-		a.createdAt - b.createdAt,
-	];
-
-	return comparisons.find((comparison) => comparison !== 0) ?? 0;
-}
-
-function getQueueReasons(args: {
-	blockedBy: { title: string }[];
-	blocksMyTasksCount: number;
-	risk: TaskLevel;
-	status: "ready" | "in_progress" | "done";
-	urgency: TaskUrgency;
-}) {
-	const reasons: string[] = [];
-
-	if (args.blockedBy.length > 0) {
-		reasons.push(`Blocked by ${args.blockedBy[0]?.title ?? "another task"}`);
-	}
-	if (args.blocksMyTasksCount > 0) {
-		reasons.push(
-			`Unblocks ${args.blocksMyTasksCount} of your task${args.blocksMyTasksCount === 1 ? "" : "s"}`
-		);
-	}
-	if (args.urgency !== "low") {
-		reasons.push(urgencyReason(args.urgency));
-	}
-	if (args.risk === "high") {
-		reasons.push("High risk");
-	}
-	if (args.status === "in_progress") {
-		reasons.push("Already in progress");
-	}
-	if (reasons.length === 0) {
-		reasons.push("Ready to pick up");
-	}
-
-	return reasons.slice(0, 3);
-}
-
-export async function insertTask(
-	ctx: MutationCtx,
-	args: {
-		projectId: Id<"projects">;
-		conversationId: Id<"conversations">;
-		title: string;
-		brief: string;
-		affectedAreas: string[];
-		risk: TaskLevel;
-		complexity: TaskLevel;
-		effort: TaskLevel;
-		urgency: TaskUrgency;
-		assigneeId?: Id<"users">;
-	}
-): Promise<Id<"tasks">> {
-	const taskId = await ctx.db.insert("tasks", {
-		...args,
-		status: "ready",
-		createdAt: Date.now(),
-	});
-	await ctx.scheduler.runAfter(1, internal.embeddings.generateTaskEmbedding, {
-		taskId,
-	});
-	return taskId;
-}
+import { insertTask, resolveBlockers } from "./taskLifecycle";
+import {
+	compareTaskScores,
+	computeBlocksCounts,
+	scoreTask,
+} from "./taskScoring";
 
 export const list = query({
 	args: {
@@ -203,100 +82,6 @@ export const listByAssignee = query({
 	},
 });
 
-interface BlockerInfo {
-	assigneeId?: Id<"users">;
-	assigneeName?: string;
-	status: "ready" | "in_progress" | "done";
-	taskId: Id<"tasks">;
-	title: string;
-}
-
-async function resolveTaskDependencies(
-	ctx: QueryCtx | MutationCtx,
-	tasks: Doc<"tasks">[]
-) {
-	const dependencyLists = await Promise.all(
-		tasks.map((task) =>
-			ctx.db
-				.query("taskDependencies")
-				.withIndex("by_projectId_blockedTaskId", (q) =>
-					q.eq("projectId", task.projectId).eq("blockedTaskId", task._id)
-				)
-				.collect()
-		)
-	);
-	const dependencies = dependencyLists
-		.flat()
-		.filter((dependency) => dependency.state === "active");
-	const blockerTaskIds = [
-		...new Set(dependencies.map((dependency) => dependency.blockerTaskId)),
-	];
-	const blockerTasks = await Promise.all(
-		blockerTaskIds.map((taskId) => ctx.db.get(taskId))
-	);
-	const blockerMap = new Map(
-		blockerTasks
-			.filter((task): task is NonNullable<typeof task> => task !== null)
-			.map((task) => [task._id, task])
-	);
-	const blockerAssigneeIds = blockerTasks.flatMap((task) =>
-		task?.assigneeId ? [task.assigneeId] : []
-	);
-	const blockerAssigneeMap = await resolveUserNames(
-		ctx as QueryCtx,
-		blockerAssigneeIds
-	);
-	const blockersByTask = new Map<Id<"tasks">, BlockerInfo[]>();
-
-	for (const [index, task] of tasks.entries()) {
-		const unresolvedBlockers = dependencyLists[index]
-			.filter((dependency) => dependency.state === "active")
-			.flatMap((dependency) => {
-				const blockerTask = blockerMap.get(dependency.blockerTaskId);
-				if (!blockerTask || blockerTask.status === "done") {
-					return [];
-				}
-				return [
-					{
-						assigneeId: blockerTask.assigneeId,
-						assigneeName: blockerTask.assigneeId
-							? blockerAssigneeMap.get(blockerTask.assigneeId)?.name
-							: undefined,
-						status: blockerTask.status,
-						taskId: blockerTask._id,
-						title: blockerTask.title,
-					},
-				];
-			});
-		blockersByTask.set(task._id, unresolvedBlockers);
-	}
-
-	return blockersByTask;
-}
-
-function computeBlocksCount(
-	taskIds: Set<Id<"tasks">>,
-	blockersByTask: Map<Id<"tasks">, BlockerInfo[]>
-) {
-	const blocksCount = new Map<Id<"tasks">, number>(
-		[...taskIds].map((id) => [id, 0])
-	);
-	for (const [taskId, blockers] of blockersByTask) {
-		if (!taskIds.has(taskId)) {
-			continue;
-		}
-		for (const blocker of blockers) {
-			if (taskIds.has(blocker.taskId)) {
-				blocksCount.set(
-					blocker.taskId,
-					(blocksCount.get(blocker.taskId) ?? 0) + 1
-				);
-			}
-		}
-	}
-	return blocksCount;
-}
-
 export const listMyRankedQueue = query({
 	args: {
 		orgId: v.id("organizations"),
@@ -341,36 +126,42 @@ export const listMyRankedQueue = query({
 			(task) => task.status !== "done" && projectInfoMap.has(task.projectId)
 		);
 
-		const blockersByTask = await resolveTaskDependencies(ctx, openTasks);
+		const blockersByTask = await resolveBlockers(ctx, openTasks);
 		const myTaskIds = new Set(openTasks.map((task) => task._id));
-		const blocksMyTasksCount = computeBlocksCount(myTaskIds, blockersByTask);
+		const blocksMyTasksCount = computeBlocksCounts(myTaskIds, blockersByTask);
 
 		const rankedTasks = openTasks
 			.map((task) => {
 				const blockedBy = blockersByTask.get(task._id) ?? [];
 				const blocksCount = blocksMyTasksCount.get(task._id) ?? 0;
+				const score = scoreTask(
+					{
+						blocksCount,
+						createdAt: task.createdAt,
+						isBlocked: blockedBy.length > 0,
+						risk: task.risk,
+						status: task.status,
+						urgency: task.urgency,
+					},
+					blockedBy[0]?.title
+				);
 				return {
 					...task,
 					blockedBy,
 					blocksMyTasksCount: blocksCount,
-					isBlocked: blockedBy.length > 0,
+					isBlocked: score.isBlocked,
 					projectColor: projectInfoMap.get(task.projectId)?.color,
 					projectName: projectInfoMap.get(task.projectId)?.name ?? "Unknown",
-					rankReasons: getQueueReasons({
-						blockedBy,
-						blocksMyTasksCount: blocksCount,
-						risk: task.risk,
-						status: task.status,
-						urgency: task.urgency,
-					}),
+					rankReasons: score.rankReasons,
+					_score: score,
 				};
 			})
-			.sort(compareQueueTasks);
+			.sort((a, b) => compareTaskScores(a._score, b._score));
 
-		return rankedTasks.map((task, index) => ({
-			...task,
-			rank: index + 1,
-		}));
+		return rankedTasks.map((task, index) => {
+			const { _score, ...rest } = task;
+			return { ...rest, rank: index + 1 };
+		});
 	},
 });
 
@@ -395,56 +186,33 @@ export const listPrioritized = query({
 		const openTasks = allTasks.filter((task) => task.status !== "done");
 		const doneTasks = allTasks.filter((task) => task.status === "done");
 
-		const blockersByTask = await resolveTaskDependencies(ctx, openTasks);
+		const blockersByTask = await resolveBlockers(ctx, openTasks);
 		const allOpenTaskIds = new Set(openTasks.map((t) => t._id));
-		const globalBlocksCount = computeBlocksCount(
+		const globalBlocksCount = computeBlocksCounts(
 			allOpenTaskIds,
 			blockersByTask
 		);
 
-		// Group open tasks by assignee (null = unassigned)
-		const assigneeGroups = new Map<Id<"users"> | null, typeof openTasks>();
-		for (const task of openTasks) {
-			const key: Id<"users"> | null = task.assigneeId ?? null;
-			const group = assigneeGroups.get(key);
-			if (group) {
-				group.push(task);
-			} else {
-				assigneeGroups.set(key, [task]);
-			}
-		}
-
-		// Rank each assignee's tasks independently
-		const rankedGroups: (typeof openTasks)[] = [];
-		for (const group of assigneeGroups.values()) {
-			const ranked = group
-				.map((task) => ({
-					...task,
-					blocksMyTasksCount: globalBlocksCount.get(task._id) ?? 0,
-					isBlocked: (blockersByTask.get(task._id) ?? []).length > 0,
-				}))
-				.sort(compareQueueTasks);
-
-			rankedGroups.push(ranked);
-		}
-
-		// Interleave: round-robin across assignee groups
-		const interleaved: typeof openTasks = [];
-		let round = 0;
-		let added = true;
-		while (added) {
-			added = false;
-			for (const group of rankedGroups) {
-				if (round < group.length) {
-					interleaved.push(group[round]);
-					added = true;
-				}
-			}
-			round++;
-		}
+		// Global priority sort (no round-robin interleaving)
+		const scored = openTasks
+			.map((task) => {
+				const blockedBy = blockersByTask.get(task._id) ?? [];
+				const blocksCount = globalBlocksCount.get(task._id) ?? 0;
+				const score = scoreTask({
+					blocksCount,
+					createdAt: task.createdAt,
+					isBlocked: blockedBy.length > 0,
+					risk: task.risk,
+					status: task.status,
+					urgency: task.urgency,
+				});
+				return { task, score };
+			})
+			.sort((a, b) => compareTaskScores(a.score, b.score))
+			.map(({ task }) => task);
 
 		// Append done tasks at the end (by creation time desc, already sorted)
-		return [...interleaved, ...doneTasks];
+		return [...scored, ...doneTasks];
 	},
 });
 
@@ -635,5 +403,104 @@ export const updateFromAgent = internalMutation({
 		}
 
 		return args.taskId;
+	},
+});
+
+// ── Dependency handlers (migrated from taskDependencies.ts) ──────────────────
+
+export const listDependenciesForTask = query({
+	args: {
+		taskId: v.id("tasks"),
+	},
+	handler: async (ctx, args) => {
+		const [appUser, task] = await Promise.all([
+			getAppUser(ctx),
+			ctx.db.get(args.taskId),
+		]);
+		if (!(appUser && task)) {
+			return [];
+		}
+
+		const project = await ctx.db.get(task.projectId);
+		if (!project) {
+			return [];
+		}
+
+		const membership = await getOrgMembership(
+			ctx,
+			project.organizationId,
+			appUser._id
+		);
+		if (!membership) {
+			return [];
+		}
+
+		const dependencies = await ctx.db
+			.query("taskDependencies")
+			.withIndex("by_projectId_blockedTaskId", (q) =>
+				q.eq("projectId", task.projectId).eq("blockedTaskId", task._id)
+			)
+			.collect();
+
+		const activeDependencies = dependencies.filter(
+			(dependency) => dependency.state === "active"
+		);
+		const blockerTasks = await Promise.all(
+			activeDependencies.map((dependency) =>
+				ctx.db.get(dependency.blockerTaskId)
+			)
+		);
+		const assignees = await Promise.all(
+			blockerTasks.map((blockerTask) =>
+				blockerTask?.assigneeId ? ctx.db.get(blockerTask.assigneeId) : null
+			)
+		);
+
+		return activeDependencies
+			.map((dependency, index) => {
+				const blockerTask = blockerTasks[index];
+				if (!blockerTask || blockerTask.status === "done") {
+					return null;
+				}
+
+				return {
+					_id: dependency._id,
+					blockerTask: {
+						_id: blockerTask._id,
+						assigneeId: blockerTask.assigneeId,
+						assigneeName: assignees[index]?.name,
+						status: blockerTask.status,
+						title: blockerTask.title,
+					},
+					state: dependency.state,
+				};
+			})
+			.filter(
+				(dependency): dependency is NonNullable<typeof dependency> =>
+					dependency !== null
+			);
+	},
+});
+
+export const dismissDependency = mutation({
+	args: {
+		dependencyId: v.id("taskDependencies"),
+	},
+	handler: async (ctx, args) => {
+		const dependency = await ctx.db.get(args.dependencyId);
+		if (!dependency) {
+			throw new Error("Dependency not found");
+		}
+
+		await requireProjectMember(ctx, dependency.projectId);
+
+		if (dependency.state === "dismissed") {
+			return;
+		}
+
+		await ctx.db.patch(args.dependencyId, {
+			state: "dismissed",
+			updatedAt: Date.now(),
+		});
 	},
 });

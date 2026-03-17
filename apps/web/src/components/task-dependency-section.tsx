@@ -11,10 +11,10 @@ import { statusLabel, statusVariant } from "@/lib/task-utils";
 
 export function TaskDependencySection({ taskId }: { taskId: Id<"tasks"> }) {
 	const { data: dependencies } = useQuery(
-		convexQuery(api.taskDependencies.listForTask, { taskId })
+		convexQuery(api.tasks.listDependenciesForTask, { taskId })
 	);
 	const { mutate: dismissDependency } = useAppMutation(
-		api.taskDependencies.dismiss
+		api.tasks.dismissDependency
 	);
 
 	if (dependencies === undefined || dependencies.length === 0) {
