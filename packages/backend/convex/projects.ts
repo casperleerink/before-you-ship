@@ -32,6 +32,7 @@ async function deleteRecords<
 		| "docs"
 		| "plans"
 		| "projectMembers"
+		| "taskDependencies"
 		| "tasks"
 		| "triageItems",
 >(ctx: MutationCtx, ids: Id<T>[]) {
@@ -42,35 +43,46 @@ async function deleteProjectCascade(
 	ctx: MutationCtx,
 	project: Doc<"projects">
 ) {
-	const [conversations, tasks, triageItems, docs, activity, projectMembers] =
-		await Promise.all([
-			ctx.db
-				.query("conversations")
-				.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
-				.collect(),
-			ctx.db
-				.query("tasks")
-				.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
-				.collect(),
-			ctx.db
-				.query("triageItems")
-				.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
-				.collect(),
-			ctx.db
-				.query("docs")
-				.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
-				.collect(),
-			ctx.db
-				.query("activity")
-				.withIndex("by_projectId_createdAt", (q) =>
-					q.eq("projectId", project._id)
-				)
-				.collect(),
-			ctx.db
-				.query("projectMembers")
-				.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
-				.collect(),
-		]);
+	const [
+		conversations,
+		tasks,
+		taskDependencies,
+		triageItems,
+		docs,
+		activity,
+		projectMembers,
+	] = await Promise.all([
+		ctx.db
+			.query("conversations")
+			.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+			.collect(),
+		ctx.db
+			.query("tasks")
+			.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+			.collect(),
+		ctx.db
+			.query("taskDependencies")
+			.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+			.collect(),
+		ctx.db
+			.query("triageItems")
+			.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+			.collect(),
+		ctx.db
+			.query("docs")
+			.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+			.collect(),
+		ctx.db
+			.query("activity")
+			.withIndex("by_projectId_createdAt", (q) =>
+				q.eq("projectId", project._id)
+			)
+			.collect(),
+		ctx.db
+			.query("projectMembers")
+			.withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+			.collect(),
+	]);
 
 	const plans = (
 		await Promise.all(
@@ -109,6 +121,10 @@ async function deleteProjectCascade(
 	await deleteRecords(
 		ctx,
 		tasks.map((task) => task._id)
+	);
+	await deleteRecords(
+		ctx,
+		taskDependencies.map((dep) => dep._id)
 	);
 	await deleteRecords(
 		ctx,
