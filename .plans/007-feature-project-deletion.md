@@ -16,9 +16,8 @@ There is no way to delete a project. If a user creates a project by mistake or w
 Add a `deleteProject` mutation that:
 
 1. Checks auth + membership (owner or admin only)
-2. Unregisters any GitHub webhook
-3. Deletes the Daytona sandbox
-4. Cascading-deletes all related records:
+2. Deletes the Daytona sandbox
+3. Cascading-deletes all related records:
    - conversations (and their agent threads)
    - tasks
    - plans
@@ -26,8 +25,7 @@ Add a `deleteProject` mutation that:
    - activity records
    - docs
    - file tree cache entries
-   - webhook records
-5. Deletes the project record
+4. Deletes the project record
 
 ### Frontend
 

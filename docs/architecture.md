@@ -117,9 +117,8 @@ Convex's built-in vector search is used for semantic search over docs and tasks.
 **Flow:**
 
 1. User creates a project and connects a Git repo (via OAuth for their provider)
-2. Daytona creates a sandbox and clones the repo
-3. On push events (webhook), the sandbox pulls latest changes
-4. AI agent tools call the Daytona SDK to read files, search code, etc.
+2. Daytona creates a sandbox on demand and clones the repo
+3. AI agent tools call the Daytona SDK to read files, search code, etc.
 
 **Integration notes:**
 - Daytona tools run as Convex actions (not queries/mutations) since they make external HTTP calls
@@ -130,7 +129,6 @@ Convex's built-in vector search is used for semantic search over docs and tasks.
 The app supports multiple Git providers. Each provider needs:
 
 - OAuth flow for user authentication
-- Webhook registration for push events (keep sandbox in sync)
 - Token passed to Daytona for private repo access
 
 Supported providers: GitHub, GitLab, Azure DevOps, Bitbucket, self-hosted Git.

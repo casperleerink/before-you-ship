@@ -203,9 +203,7 @@ export default defineSchema({
 		sandboxId: v.optional(v.string()),
 		createdBy: v.id("users"),
 		createdAt: v.number(),
-	})
-		.index("by_organizationId", ["organizationId"])
-		.index("by_repoUrl", ["repoUrl"]),
+	}).index("by_organizationId", ["organizationId"]),
 
 	projectMembers: defineTable({
 		projectId: v.id("projects"),
