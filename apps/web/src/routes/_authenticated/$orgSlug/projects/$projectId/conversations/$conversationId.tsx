@@ -3,11 +3,13 @@ import { api } from "@project-manager/backend/convex/_generated/api";
 import type { Id } from "@project-manager/backend/convex/_generated/dataModel";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageSquareOff } from "lucide-react";
 import { useState } from "react";
 import { ChatComposer } from "@/components/chat-composer";
 import { ChatMessageList } from "@/components/chat-message-list";
 import { ConversationStatusDropdown } from "@/components/conversation-status-dropdown";
+import { RouteError } from "@/components/route-error";
+import { RouteNotFound } from "@/components/route-not-found";
 import { ConversationDetailSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { useAppMutation } from "@/lib/convex-mutation";
@@ -22,6 +24,7 @@ export const Route = createFileRoute(
 		);
 	},
 	component: ConversationDetailPage,
+	errorComponent: RouteError,
 });
 
 function ConversationDetailPage() {
@@ -58,9 +61,11 @@ function ConversationDetailPage() {
 
 	if (!conversation) {
 		return (
-			<div className="p-6">
-				<h1 className="font-bold text-2xl">Conversation not found</h1>
-			</div>
+			<RouteNotFound
+				description="This conversation doesn't exist or has been deleted."
+				icon={MessageSquareOff}
+				title="Conversation not found"
+			/>
 		);
 	}
 

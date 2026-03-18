@@ -10,24 +10,25 @@ import {
 import {
 	ArrowLeft,
 	FileText,
+	FolderOpen,
 	Inbox,
 	LayoutDashboard,
 	ListTodo,
 	MessageSquare,
 	Plus,
 	Settings,
-	TriangleAlert,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import EmptyState from "@/components/empty-state";
 import Loader from "@/components/loader";
 import {
 	getProjectColor,
 	type ProjectColorName,
 	ProjectColorPicker,
 } from "@/components/project-dot";
+import { RouteError } from "@/components/route-error";
+import { RouteNotFound } from "@/components/route-not-found";
 import TriageCaptureModal from "@/components/triage-capture-modal";
 import { Button } from "@/components/ui/button";
 import UserMenu from "@/components/user-menu";
@@ -45,6 +46,8 @@ export const Route = createFileRoute(
 		);
 	},
 	component: ProjectLayout,
+	errorComponent: RouteError,
+	notFoundComponent: () => <RouteNotFound />,
 });
 
 const navItems = [
@@ -143,13 +146,11 @@ function ProjectLayout() {
 
 	if (!project || project.organizationId !== org._id) {
 		return (
-			<div className="container mx-auto max-w-4xl px-4 py-8">
-				<EmptyState
-					description="This project doesn't exist or you don't have access to it."
-					icon={TriangleAlert}
-					title="Project not found"
-				/>
-			</div>
+			<RouteNotFound
+				description="This project doesn't exist or you don't have access to it."
+				icon={FolderOpen}
+				title="Project not found"
+			/>
 		);
 	}
 

@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router";
 
 import Header from "@/components/header";
+import { RouteError } from "@/components/route-error";
+import { RouteNotFound } from "@/components/route-not-found";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -17,6 +19,8 @@ export interface RouterAppContext {
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
 	component: RootComponent,
+	errorComponent: RouteError,
+	notFoundComponent: () => <RouteNotFound />,
 	head: () => ({
 		meta: [
 			{

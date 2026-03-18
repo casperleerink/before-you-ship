@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { TriangleAlert } from "lucide-react";
+import { Building2 } from "lucide-react";
 
-import EmptyState from "@/components/empty-state";
+import { RouteError } from "@/components/route-error";
+import { RouteNotFound } from "@/components/route-not-found";
 import { OrgDashboardSkeleton } from "@/components/skeletons";
 import { organizationBySlugQuery } from "@/lib/convex-query-options";
 import { OrgProvider } from "@/lib/org-context";
@@ -14,6 +15,8 @@ export const Route = createFileRoute("/_authenticated/$orgSlug")({
 		);
 	},
 	component: OrgLayout,
+	errorComponent: RouteError,
+	notFoundComponent: () => <RouteNotFound />,
 });
 
 function OrgLayout() {
@@ -26,13 +29,11 @@ function OrgLayout() {
 
 	if (!org) {
 		return (
-			<div className="container mx-auto max-w-4xl px-4 py-8">
-				<EmptyState
-					description="This organization doesn't exist or you don't have access to it."
-					icon={TriangleAlert}
-					title="Organization not found"
-				/>
-			</div>
+			<RouteNotFound
+				description="This organization doesn't exist or you don't have access to it."
+				icon={Building2}
+				title="Organization not found"
+			/>
 		);
 	}
 
