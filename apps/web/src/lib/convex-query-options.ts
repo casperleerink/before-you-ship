@@ -13,3 +13,7 @@ export function projectByIdQuery(projectId: Id<"projects">) {
 export function conversationByIdQuery(conversationId: Id<"conversations">) {
 	return convexQuery(api.conversations.getById, { conversationId });
 }
+
+export function notificationsListQuery() {
+	return convexQuery(api.notifications.list, {});
+}

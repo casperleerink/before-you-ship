@@ -1,6 +1,6 @@
 import { Link, useMatch } from "@tanstack/react-router";
 import { useAuthState } from "@/lib/auth";
-
+import NotificationBell from "./notification-bell";
 import { Skeleton } from "./ui/skeleton";
 import UserMenu from "./user-menu";
 
@@ -32,7 +32,12 @@ export default function Header() {
 								<Link to="/sign-in">Sign In</Link>
 							)}
 						</nav>
-						{isAuthenticated ? <UserMenu compact /> : null}
+						{isAuthenticated ? (
+							<div className="flex items-center gap-2">
+								<NotificationBell align="end" />
+								<UserMenu compact />
+							</div>
+						) : null}
 					</>
 				)}
 			</div>

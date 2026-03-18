@@ -22,6 +22,7 @@ import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Loader from "@/components/loader";
+import NotificationBell from "@/components/notification-bell";
 import {
 	getProjectColor,
 	type ProjectColorName,
@@ -210,7 +211,9 @@ function ProjectLayout() {
 					})}
 				</nav>
 
-				<div className="p-2">
+				<div className="border-t p-2">
+					<NotificationBell expanded />
+					<div className="my-1 border-t" />
 					<UserMenu />
 				</div>
 			</aside>

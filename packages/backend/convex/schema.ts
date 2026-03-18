@@ -158,6 +158,7 @@ export default defineSchema({
 		name: v.string(),
 		email: v.string(),
 		avatarUrl: v.optional(v.string()),
+		pushEnabled: v.optional(v.boolean()),
 		createdAt: v.number(),
 	})
 		.index("by_betterAuthId", ["betterAuthId"])
@@ -337,6 +338,32 @@ export default defineSchema({
 			"entityId",
 			"createdAt",
 		]),
+
+	notifications: defineTable({
+		userId: v.id("users"),
+		type: v.literal("task_assigned"),
+		taskId: v.id("tasks"),
+		taskTitle: v.string(),
+		projectId: v.id("projects"),
+		orgSlug: v.string(),
+		actorName: v.string(),
+		actorId: v.optional(v.id("users")),
+		isRead: v.boolean(),
+		createdAt: v.number(),
+	})
+		.index("by_userId_createdAt", ["userId", "createdAt"])
+		.index("by_userId_isRead", ["userId", "isRead"])
+		.index("by_createdAt", ["createdAt"]),
+
+	pushSubscriptions: defineTable({
+		userId: v.id("users"),
+		endpoint: v.string(),
+		p256dh: v.string(),
+		auth: v.string(),
+		createdAt: v.number(),
+	})
+		.index("by_userId", ["userId"])
+		.index("by_endpoint", ["endpoint"]),
 
 	docs: defineTable({
 		projectId: v.id("projects"),

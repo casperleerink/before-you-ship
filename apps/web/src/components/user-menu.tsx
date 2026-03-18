@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Bell, ChevronsUpDown, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useState } from "react";
 
 import {
 	DropdownMenu,
@@ -15,6 +16,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { usePushSubscription } from "@/hooks/use-push-subscription";
 import { useAuthState } from "@/lib/auth";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -39,6 +41,25 @@ export default function UserMenu({ compact }: { compact?: boolean }) {
 	const queryClient = useQueryClient();
 	const { user } = useAuthState();
 	const { setTheme } = useTheme();
+	const { isPushEnabled, permissionState, subscribe, unsubscribe } =
+		usePushSubscription();
+	const [pushLoading, setPushLoading] = useState(false);
+
+	const isPushSupported = permissionState !== "unsupported";
+	const isPushDenied = permissionState === "denied";
+
+	async function handlePushToggle() {
+		setPushLoading(true);
+		try {
+			if (isPushEnabled) {
+				await unsubscribe();
+			} else {
+				await subscribe();
+			}
+		} finally {
+			setPushLoading(false);
+		}
+	}
 
 	return (
 		<DropdownMenu>
@@ -100,6 +121,17 @@ export default function UserMenu({ compact }: { compact?: boolean }) {
 							</DropdownMenuItem>
 						</DropdownMenuSubContent>
 					</DropdownMenuSub>
+					{isPushSupported && (
+						<DropdownMenuItem
+							disabled={isPushDenied || pushLoading}
+							onClick={handlePushToggle}
+						>
+							<Bell className="h-4 w-4" />
+							{pushLoading && "..."}
+							{!pushLoading && isPushEnabled && "Disable Push Notifications"}
+							{!(pushLoading || isPushEnabled) && "Enable Push Notifications"}
+						</DropdownMenuItem>
+					)}
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
 				<DropdownMenuItem

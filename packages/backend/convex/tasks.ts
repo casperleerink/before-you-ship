@@ -2,6 +2,7 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { internalMutation, mutation, query } from "./_generated/server";
 import {
 	getAppUser,
@@ -21,6 +22,32 @@ import {
 	computeBlocksCounts,
 	scoreTask,
 } from "./taskScoring";
+
+// ── Notification helper ──────────────────────────────────────────────────────
+
+function scheduleTaskAssignedNotification(
+	ctx: MutationCtx,
+	opts: {
+		assigneeId: Id<"users">;
+		taskId: Id<"tasks">;
+		taskTitle: string;
+		projectId: Id<"projects">;
+		actorName: string;
+		actorId?: Id<"users">;
+	}
+) {
+	return ctx.scheduler.runAfter(0, internal.notifications.create, {
+		userId: opts.assigneeId,
+		type: "task_assigned" as const,
+		taskId: opts.taskId,
+		taskTitle: opts.taskTitle,
+		projectId: opts.projectId,
+		actorName: opts.actorName,
+		actorId: opts.actorId,
+	});
+}
+
+// ── Queries ──────────────────────────────────────────────────────────────────
 
 export const list = query({
 	args: {
@@ -306,6 +333,22 @@ export const update = mutation({
 			entityId: args.taskId,
 			description: parts.join(", "),
 		});
+
+		// Notify assignee (skip self-assignment)
+		if (
+			args.assigneeId !== undefined &&
+			args.assigneeId !== null &&
+			args.assigneeId !== appUser._id
+		) {
+			await scheduleTaskAssignedNotification(ctx, {
+				assigneeId: args.assigneeId,
+				taskId: args.taskId,
+				taskTitle: task.title,
+				projectId: task.projectId,
+				actorName: appUser.name,
+				actorId: appUser._id,
+			});
+		}
 	},
 });
 
@@ -333,7 +376,19 @@ export const createFromAgent = internalMutation({
 		) {
 			throw new Error("Selected assignee is not eligible for this project");
 		}
-		return insertTask(ctx, args);
+		const taskId = await insertTask(ctx, args);
+
+		if (args.assigneeId) {
+			await scheduleTaskAssignedNotification(ctx, {
+				assigneeId: args.assigneeId,
+				taskId,
+				taskTitle: args.title,
+				projectId: args.projectId,
+				actorName: "AI Agent",
+			});
+		}
+
+		return taskId;
 	},
 });
 
@@ -348,6 +403,7 @@ export const updateFromAgent = internalMutation({
 		complexity: v.optional(taskLevelValidator),
 		effort: v.optional(taskLevelValidator),
 		urgency: v.optional(taskUrgencyValidator),
+		assigneeId: v.optional(v.id("users")),
 	},
 	handler: async (ctx, args) => {
 		const task = await ctx.db.get(args.taskId);
@@ -356,6 +412,17 @@ export const updateFromAgent = internalMutation({
 		}
 		if (task.projectId !== args.projectId) {
 			throw new Error("Task does not belong to this project");
+		}
+
+		if (
+			args.assigneeId &&
+			!(await isProjectAssignmentCandidate(
+				ctx,
+				args.projectId,
+				args.assigneeId
+			))
+		) {
+			throw new Error("Selected assignee is not eligible for this project");
 		}
 
 		const updates: Partial<
@@ -368,6 +435,7 @@ export const updateFromAgent = internalMutation({
 				| "complexity"
 				| "effort"
 				| "urgency"
+				| "assigneeId"
 			>
 		> = {};
 		if (args.status !== undefined) {
@@ -391,6 +459,9 @@ export const updateFromAgent = internalMutation({
 		if (args.urgency !== undefined) {
 			updates.urgency = args.urgency;
 		}
+		if (args.assigneeId !== undefined) {
+			updates.assigneeId = args.assigneeId;
+		}
 
 		await ctx.db.patch(args.taskId, updates);
 
@@ -400,6 +471,17 @@ export const updateFromAgent = internalMutation({
 				internal.embeddings.generateTaskEmbedding,
 				{ taskId: args.taskId }
 			);
+		}
+
+		// Notify assignee when AI changes assignment
+		if (args.assigneeId && args.assigneeId !== task.assigneeId) {
+			await scheduleTaskAssignedNotification(ctx, {
+				assigneeId: args.assigneeId,
+				taskId: args.taskId,
+				taskTitle: task.title,
+				projectId: args.projectId,
+				actorName: "AI Agent",
+			});
 		}
 
 		return args.taskId;

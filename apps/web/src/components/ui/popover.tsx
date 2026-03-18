@@ -12,15 +12,23 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 function PopoverContent({
 	className,
 	sideOffset = 8,
+	align,
 	children,
 	...props
-}: PopoverPrimitive.Popup.Props & { sideOffset?: number }) {
+}: PopoverPrimitive.Popup.Props & {
+	sideOffset?: number;
+	align?: "start" | "center" | "end";
+}) {
 	return (
 		<PopoverPrimitive.Portal>
-			<PopoverPrimitive.Positioner sideOffset={sideOffset}>
+			<PopoverPrimitive.Positioner
+				align={align}
+				className="z-100"
+				sideOffset={sideOffset}
+			>
 				<PopoverPrimitive.Popup
 					className={cn(
-						"data-closed:fade-out-0 data-closed:zoom-out-95 data-open:fade-in-0 data-open:zoom-in-95 z-50 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md outline-hidden data-closed:animate-out data-open:animate-in data-closed:fill-mode-forwards",
+						"data-closed:fade-out-0 data-closed:zoom-out-95 data-open:fade-in-0 data-open:zoom-in-95 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md outline-hidden data-closed:animate-out data-open:animate-in data-closed:fill-mode-forwards",
 						className
 					)}
 					data-slot="popover-content"
