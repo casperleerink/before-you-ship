@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { DocCard } from "@/components/doc-card";
 import MessageContent from "@/components/message-content";
 import { PlanCard } from "@/components/plan-card";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { ToolActivityIndicator } from "@/components/tool-activity-indicator";
 import { cn } from "@/lib/utils";
 
@@ -159,6 +160,7 @@ export function ChatMessageList({
 			) : (
 				messages.map((message: UIMessage) => {
 					const isUser = message.role === "user";
+					const isFailedAssistant = !isUser && message.status === "failed";
 					return (
 						<div
 							className={cn(
@@ -167,22 +169,26 @@ export function ChatMessageList({
 							)}
 							key={message.key}
 						>
-							{message.parts?.map((part, index) => (
-								<MessagePartRenderer
-									isUser={isUser}
-									key={
-										"toolCallId" in part
-											? (part as { toolCallId: string }).toolCallId
-											: `part-${index}`
-									}
-									orgSlug={orgSlug}
-									part={part}
-									partIndex={index}
-									projectId={projectId}
-									sendMessage={sendMessage}
-									threadId={threadId}
-								/>
-							))}
+							{isFailedAssistant ? (
+								<QuotaExceededBanner message={message.text ?? ""} />
+							) : (
+								message.parts?.map((part, index) => (
+									<MessagePartRenderer
+										isUser={isUser}
+										key={
+											"toolCallId" in part
+												? (part as { toolCallId: string }).toolCallId
+												: `part-${index}`
+										}
+										orgSlug={orgSlug}
+										part={part}
+										partIndex={index}
+										projectId={projectId}
+										sendMessage={sendMessage}
+										threadId={threadId}
+									/>
+								))
+							)}
 						</div>
 					);
 				})

@@ -7,6 +7,12 @@ export const orgRoleValidator = v.union(
 	v.literal("member")
 );
 
+export const orgTierValidator = v.union(
+	v.literal("free"),
+	v.literal("pro"),
+	v.literal("enterprise")
+);
+
 export const triageStatusValidator = v.union(
 	v.literal("pending"),
 	v.literal("converted"),
@@ -160,6 +166,7 @@ export default defineSchema({
 	organizations: defineTable({
 		name: v.string(),
 		slug: v.string(),
+		tier: v.optional(orgTierValidator),
 		createdBy: v.id("users"),
 		createdAt: v.number(),
 	}).index("by_slug", ["slug"]),

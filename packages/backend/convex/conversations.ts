@@ -144,21 +144,33 @@ export const createFromTriageItem = mutation({
 			throw new Error("Triage item already converted");
 		}
 
-		const { appUser } = await requireProjectMember(ctx, triageItem.projectId);
-
-		const { conversationId, threadId } = await insertConversation(
+		const { appUser, project } = await requireProjectMember(
 			ctx,
-			triageItem.projectId,
-			appUser._id,
-			`from triage: ${triageItem.content.slice(0, 100)}`
+			triageItem.projectId
 		);
+
+		const [{ conversationId, threadId }, org] = await Promise.all([
+			insertConversation(
+				ctx,
+				triageItem.projectId,
+				appUser._id,
+				`from triage: ${triageItem.content.slice(0, 100)}`
+			),
+			ctx.db.get(project.organizationId),
+		]);
 
 		await ctx.db.patch(triageItem._id, {
 			status: "converted",
 			conversationId,
 		});
 
-		await sendMessageToThread(ctx, threadId, triageItem.content);
+		await sendMessageToThread(
+			ctx,
+			threadId,
+			triageItem.content,
+			project.organizationId,
+			org?.tier ?? "free"
+		);
 
 		return conversationId;
 	},
@@ -170,13 +182,21 @@ export const createWithMessage = mutation({
 		prompt: v.string(),
 	},
 	handler: async (ctx, args) => {
-		const { appUser } = await requireProjectMember(ctx, args.projectId);
-		const { conversationId, threadId } = await insertConversation(
+		const { appUser, project } = await requireProjectMember(
 			ctx,
-			args.projectId,
-			appUser._id
+			args.projectId
 		);
-		await sendMessageToThread(ctx, threadId, args.prompt);
+		const [{ conversationId, threadId }, org] = await Promise.all([
+			insertConversation(ctx, args.projectId, appUser._id),
+			ctx.db.get(project.organizationId),
+		]);
+		await sendMessageToThread(
+			ctx,
+			threadId,
+			args.prompt,
+			project.organizationId,
+			org?.tier ?? "free"
+		);
 		return conversationId;
 	},
 });

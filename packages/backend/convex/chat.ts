@@ -1,7 +1,7 @@
 import {
-	createThread,
 	listUIMessages,
 	saveMessage,
+	saveMessages,
 	syncStreams,
 	vStreamArgs,
 } from "@convex-dev/agent";
@@ -10,6 +10,7 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import {
 	internalAction,
@@ -20,6 +21,7 @@ import {
 } from "./_generated/server";
 import { chatAgent, languageModel } from "./agent";
 import { resolveUserNames } from "./helpers";
+import { checkMessageRateLimit, type OrgTier } from "./rateLimits";
 import {
 	createAssignmentTools,
 	createCodebaseTools,
@@ -35,12 +37,33 @@ const MAX_CONTINUATIONS = 3;
 export async function sendMessageToThread(
 	ctx: MutationCtx,
 	threadId: string,
-	prompt: string
+	prompt: string,
+	organizationId: Id<"organizations">,
+	orgTier: OrgTier
 ) {
-	const { messageId } = await saveMessage(ctx, components.agent, {
-		threadId,
-		prompt,
-	});
+	// Save user message and check rate limit in parallel (independent operations)
+	const [{ messageId }, rateLimitResult] = await Promise.all([
+		saveMessage(ctx, components.agent, { threadId, prompt }),
+		checkMessageRateLimit(ctx, organizationId, orgTier),
+	]);
+
+	if (!rateLimitResult.ok) {
+		const quotaMessage = `Daily message limit reached. Your organization is on the ${rateLimitResult.tier} plan (${rateLimitResult.limit} messages/day). The limit resets at approximately ${rateLimitResult.resetTimeStr}.`;
+
+		await saveMessages(ctx, components.agent, {
+			threadId,
+			messages: [
+				{
+					role: "assistant",
+					content: [{ type: "text", text: quotaMessage }],
+				},
+			],
+			metadata: [{ status: "failed", error: "quota_exceeded" }],
+		});
+
+		return messageId;
+	}
+
 	await ctx.scheduler.runAfter(0, internal.chat.generateResponseAsync, {
 		threadId,
 		promptMessageId: messageId,
@@ -48,13 +71,23 @@ export async function sendMessageToThread(
 	return messageId;
 }
 
-export const createNewThread = mutation({
-	args: {},
-	handler: async (ctx) => {
-		const threadId = await createThread(ctx, components.agent, {});
-		return threadId;
-	},
-});
+async function getConversationProjectOrg(ctx: MutationCtx, threadId: string) {
+	const conversation = await ctx.db
+		.query("conversations")
+		.withIndex("by_threadId", (q) => q.eq("threadId", threadId))
+		.unique();
+	if (!conversation) {
+		throw new Error("Conversation not found for this thread");
+	}
+
+	const project = await ctx.db.get(conversation.projectId);
+	if (!project) {
+		throw new Error("Project not found");
+	}
+
+	const org = await ctx.db.get(project.organizationId);
+	return { conversation, project, orgTier: (org?.tier ?? "free") as OrgTier };
+}
 
 export const listMessages = query({
 	args: {
@@ -75,7 +108,15 @@ export const sendMessage = mutation({
 		prompt: v.string(),
 	},
 	handler: async (ctx, { threadId, prompt }) => {
-		return await sendMessageToThread(ctx, threadId, prompt);
+		const { project, orgTier } = await getConversationProjectOrg(ctx, threadId);
+
+		return await sendMessageToThread(
+			ctx,
+			threadId,
+			prompt,
+			project.organizationId,
+			orgTier
+		);
 	},
 });
 

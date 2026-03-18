@@ -13,7 +13,6 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedAiRouteImport } from './routes/_authenticated/ai'
 import { Route as AuthenticatedOrgSlugRouteImport } from './routes/_authenticated/$orgSlug'
 import { Route as AuthenticatedOrganizationsIndexRouteImport } from './routes/_authenticated/organizations/index'
 import { Route as AuthenticatedOrgSlugIndexRouteImport } from './routes/_authenticated/$orgSlug/index'
@@ -45,11 +44,6 @@ const IndexRoute = IndexRouteImport.update({
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedAiRoute = AuthenticatedAiRouteImport.update({
-  id: '/ai',
-  path: '/ai',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedOrgSlugRoute = AuthenticatedOrgSlugRouteImport.update({
@@ -136,7 +130,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/$orgSlug': typeof AuthenticatedOrgSlugRouteWithChildren
-  '/ai': typeof AuthenticatedAiRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/$orgSlug/my-tasks': typeof AuthenticatedOrgSlugMyTasksRoute
   '/$orgSlug/': typeof AuthenticatedOrgSlugIndexRoute
@@ -154,7 +147,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
-  '/ai': typeof AuthenticatedAiRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/$orgSlug/my-tasks': typeof AuthenticatedOrgSlugMyTasksRoute
   '/$orgSlug': typeof AuthenticatedOrgSlugIndexRoute
@@ -174,7 +166,6 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authenticated/$orgSlug': typeof AuthenticatedOrgSlugRouteWithChildren
-  '/_authenticated/ai': typeof AuthenticatedAiRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/$orgSlug/my-tasks': typeof AuthenticatedOrgSlugMyTasksRoute
   '/_authenticated/$orgSlug/': typeof AuthenticatedOrgSlugIndexRoute
@@ -195,7 +186,6 @@ export interface FileRouteTypes {
     | '/'
     | '/sign-in'
     | '/$orgSlug'
-    | '/ai'
     | '/dashboard'
     | '/$orgSlug/my-tasks'
     | '/$orgSlug/'
@@ -213,7 +203,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/sign-in'
-    | '/ai'
     | '/dashboard'
     | '/$orgSlug/my-tasks'
     | '/$orgSlug'
@@ -232,7 +221,6 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/sign-in'
     | '/_authenticated/$orgSlug'
-    | '/_authenticated/ai'
     | '/_authenticated/dashboard'
     | '/_authenticated/$orgSlug/my-tasks'
     | '/_authenticated/$orgSlug/'
@@ -282,13 +270,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/ai': {
-      id: '/_authenticated/ai'
-      path: '/ai'
-      fullPath: '/ai'
-      preLoaderRoute: typeof AuthenticatedAiRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/$orgSlug': {
@@ -439,14 +420,12 @@ const AuthenticatedOrgSlugRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedOrgSlugRoute: typeof AuthenticatedOrgSlugRouteWithChildren
-  AuthenticatedAiRoute: typeof AuthenticatedAiRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedOrganizationsIndexRoute: typeof AuthenticatedOrganizationsIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedOrgSlugRoute: AuthenticatedOrgSlugRouteWithChildren,
-  AuthenticatedAiRoute: AuthenticatedAiRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedOrganizationsIndexRoute: AuthenticatedOrganizationsIndexRoute,
 }
