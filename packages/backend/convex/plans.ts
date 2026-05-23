@@ -97,13 +97,11 @@ function validatePlanBlockerRefs(
 	existingTaskMap: Map<Id<"tasks">, Doc<"tasks">>
 ) {
 	const clientIds = new Set<string>();
-	const planTaskMap = new Map<string, PlanTask>();
 	for (const task of tasks) {
 		if (clientIds.has(task.clientId)) {
 			throw new Error("Plan contains duplicate task client IDs");
 		}
 		clientIds.add(task.clientId);
-		planTaskMap.set(task.clientId, task);
 	}
 
 	for (const task of tasks) {
@@ -113,11 +111,12 @@ function validatePlanBlockerRefs(
 				task,
 				blockerRef,
 				clientIds,
-				planTaskMap,
 				existingTaskMap
 			);
 		}
 	}
+
+	validatePlanTaskGraphIsAcyclic(tasks);
 }
 
 function validatePlanBlockerRef(
@@ -125,7 +124,6 @@ function validatePlanBlockerRef(
 	task: PlanTask,
 	blockerRef: PlanBlockerRef,
 	clientIds: Set<string>,
-	planTaskMap: Map<string, PlanTask>,
 	existingTaskMap: Map<Id<"tasks">, Doc<"tasks">>
 ) {
 	if (blockerRef.kind === "plan_task") {
@@ -135,21 +133,46 @@ function validatePlanBlockerRef(
 		) {
 			throw new Error("Plan contains an invalid internal blocker reference");
 		}
-		const blockerTask = planTaskMap.get(blockerRef.clientId);
-		if (
-			blockerTask?.blockedBy.some(
-				(candidate) =>
-					candidate.kind === "plan_task" && candidate.clientId === task.clientId
-			)
-		) {
-			throw new Error("Plan contains a direct cyclic blocker relationship");
-		}
 		return;
 	}
 
 	const existingTask = existingTaskMap.get(blockerRef.taskId);
 	if (!existingTask || existingTask.projectId !== projectId) {
 		throw new Error("Plan contains an invalid existing blocker reference");
+	}
+}
+
+function validatePlanTaskGraphIsAcyclic(tasks: PlanTask[]) {
+	const dependenciesByClientId = new Map(
+		tasks.map((task) => [
+			task.clientId,
+			task.blockedBy.flatMap((blockerRef) =>
+				blockerRef.kind === "plan_task" ? [blockerRef.clientId] : []
+			),
+		])
+	);
+	const visiting = new Set<string>();
+	const visited = new Set<string>();
+
+	const visit = (clientId: string) => {
+		if (visited.has(clientId)) {
+			return;
+		}
+		if (visiting.has(clientId)) {
+			throw new Error("Plan contains a cyclic blocker relationship");
+		}
+
+		visiting.add(clientId);
+		for (const dependencyClientId of dependenciesByClientId.get(clientId) ??
+			[]) {
+			visit(dependencyClientId);
+		}
+		visiting.delete(clientId);
+		visited.add(clientId);
+	};
+
+	for (const task of tasks) {
+		visit(task.clientId);
 	}
 }
 

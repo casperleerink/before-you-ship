@@ -232,7 +232,7 @@ test("plans draft edits update urgency and blockers before approval", async () =
 	vi.useRealTimers();
 });
 
-test("plans.approve rejects direct cyclic blockers", async () => {
+test("plans.approve rejects cyclic blockers", async () => {
 	vi.useFakeTimers();
 	const t = initConvexTest();
 	const owner = await createActor(t, {
@@ -262,7 +262,54 @@ test("plans.approve rejects direct cyclic blockers", async () => {
 
 	await expect(
 		owner.as.mutation(api.plans.approve, { planId })
-	).rejects.toThrow("Plan contains a direct cyclic blocker relationship");
+	).rejects.toThrow("Plan contains a cyclic blocker relationship");
+
+	vi.useRealTimers();
+});
+
+test("plans.approve rejects transitive cyclic blockers", async () => {
+	vi.useFakeTimers();
+	const t = initConvexTest();
+	const owner = await createActor(t, {
+		email: "owner@example.com",
+		name: "Owner",
+	});
+	const { conversationId, projectId } = await createConversationGraph(t, owner);
+	const planId = await createPlan(t, { conversationId, projectId });
+
+	await t.run(async (ctx) => {
+		const plan = await ctx.db.get(planId);
+		if (!plan) {
+			throw new Error("Plan not found");
+		}
+		const [task1, task2] = plan.tasks;
+		if (!(task1 && task2)) {
+			throw new Error("Expected fixture plan tasks");
+		}
+
+		await ctx.db.patch(planId, {
+			tasks: [
+				{
+					...task1,
+					blockedBy: [{ clientId: "task-2", kind: "plan_task" as const }],
+				},
+				{
+					...task2,
+					blockedBy: [{ clientId: "task-3", kind: "plan_task" as const }],
+				},
+				{
+					...task1,
+					blockedBy: [{ clientId: "task-1", kind: "plan_task" as const }],
+					clientId: "task-3",
+					title: "Document rollout path",
+				},
+			],
+		});
+	});
+
+	await expect(
+		owner.as.mutation(api.plans.approve, { planId })
+	).rejects.toThrow("Plan contains a cyclic blocker relationship");
 
 	vi.useRealTimers();
 });

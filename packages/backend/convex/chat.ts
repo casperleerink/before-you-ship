@@ -11,7 +11,7 @@ import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import {
 	internalAction,
 	internalMutation,
@@ -20,7 +20,7 @@ import {
 	query,
 } from "./_generated/server";
 import { chatAgent, languageModel } from "./agent";
-import { resolveUserNames } from "./helpers";
+import { requireProjectMember, resolveUserNames } from "./helpers";
 import { checkMessageRateLimit, type OrgTier } from "./rateLimits";
 import {
 	createAssignmentTools,
@@ -71,7 +71,10 @@ export async function sendMessageToThread(
 	return messageId;
 }
 
-async function getConversationProjectOrg(ctx: MutationCtx, threadId: string) {
+async function getConversationProjectOrg(
+	ctx: QueryCtx | MutationCtx,
+	threadId: string
+) {
 	const conversation = await ctx.db
 		.query("conversations")
 		.withIndex("by_threadId", (q) => q.eq("threadId", threadId))
@@ -89,6 +92,15 @@ async function getConversationProjectOrg(ctx: MutationCtx, threadId: string) {
 	return { conversation, project, orgTier: (org?.tier ?? "free") as OrgTier };
 }
 
+async function requireThreadProjectMember(
+	ctx: QueryCtx | MutationCtx,
+	threadId: string
+) {
+	const conversationProjectOrg = await getConversationProjectOrg(ctx, threadId);
+	await requireProjectMember(ctx, conversationProjectOrg.project._id);
+	return conversationProjectOrg;
+}
+
 export const listMessages = query({
 	args: {
 		threadId: v.string(),
@@ -96,6 +108,7 @@ export const listMessages = query({
 		streamArgs: vStreamArgs,
 	},
 	handler: async (ctx, args) => {
+		await requireThreadProjectMember(ctx, args.threadId);
 		const paginated = await listUIMessages(ctx, components.agent, args);
 		const streams = await syncStreams(ctx, components.agent, args);
 		return { ...paginated, streams };
@@ -108,7 +121,10 @@ export const sendMessage = mutation({
 		prompt: v.string(),
 	},
 	handler: async (ctx, { threadId, prompt }) => {
-		const { project, orgTier } = await getConversationProjectOrg(ctx, threadId);
+		const { project, orgTier } = await requireThreadProjectMember(
+			ctx,
+			threadId
+		);
 
 		return await sendMessageToThread(
 			ctx,
